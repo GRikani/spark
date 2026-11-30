@@ -4,10 +4,23 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const page = fs.readFileSync(path.join(__dirname, 'index.html'));
-const server = http.createServer((req, res) => {
+
+const server = http.createServer(async (req, res) => {
+  if (req.url === '/api/turn') {
+    try {
+      const r = await fetch(`https://metered.live{process.env.METERED_API_KEY}`);
+      const iceServers = await r.json();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(iceServers));
+    } catch {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify([{ urls: 'stun:://google.com' }]));
+    }
+  }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(page);
 });
+
 const wss = new WebSocketServer({ server, maxPayload: 20000 });
 
 let waiting = null;
