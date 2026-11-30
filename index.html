@@ -37,31 +37,8 @@ label{display:flex;gap:.6em;margin:1.2em 0;align-items:flex-start}
 </section>
 <script>
 const $=id=>document.getElementById(id);
-const cfg={iceServers:[
-    {
-      urls: "stun:stun.relay.metered.ca:80",
-    },
-    {
-      urls: "turn:global.relay.metered.ca:80",
-      username: "43655f6885200afcb24b8493",
-      credential: "mnrlSzSUOMcCBfsW",
-    },
-    {
-      urls: "turn:global.relay.metered.ca:80?transport=tcp",
-      username: "43655f6885200afcb24b8493",
-      credential: "mnrlSzSUOMcCBfsW",
-    },
-    {
-      urls: "turn:global.relay.metered.ca:443",
-      username: "43655f6885200afcb24b8493",
-      credential: "mnrlSzSUOMcCBfsW",
-    },
-    {
-      urls: "turns:global.relay.metered.ca:443?transport=tcp",
-      username: "43655f6885200afcb24b8493",
-      credential: "mnrlSzSUOMcCBfsW",
-    },
-  ]} // add a TURN server for production
+const cfg={iceServers:[{urls:'stun:://google.com'}]};
+ // add a TURN server for production
 let ws,pc,stream,chain=Promise.resolve();
 const say=t=>$('status').textContent=t;
 const line=(t,me)=>{const p=document.createElement('p');p.className=me?'you':'';p.textContent=(me?'You: ':'Them: ')+t;$('log').append(p);$('log').scrollTop=1e9};
@@ -70,6 +47,7 @@ $('ok').onchange=e=>$('start').disabled=!e.target.checked;
 $('start').onclick=async()=>{
   try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true})}
   catch{alert('Camera and microphone access is needed. Allow it in your browser settings and try again.');return}
+  try{const r=await fetch('/api/turn');cfg.iceServers=await r.json()}catch{}
   $('gate').style.display='none';$('app').style.display='flex';$('me').srcObject=stream;connect();
 };
 function connect(){
