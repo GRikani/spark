@@ -60,8 +60,7 @@ const cfg={iceServers:[[
       urls: "turns:global.relay.metered.ca:443?transport=tcp",
       username: "43655f6885200afcb24b8493",
       credential: "mnrlSzSUOMcCBfsW",
-    },
-  ]}; // add a TURN server for production
+    },]}; // add a TURN server for production
 let ws,pc,stream,chain=Promise.resolve();
 const say=t=>$('status').textContent=t;
 const line=(t,me)=>{const p=document.createElement('p');p.className=me?'you':'';p.textContent=(me?'You: ':'Them: ')+t;$('log').append(p);$('log').scrollTop=1e9};
