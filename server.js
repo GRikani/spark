@@ -1,21 +1,25 @@
 // Random video chat: matchmaking + WebRTC signaling. Video/audio go peer-to-peer.
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), https = require('https'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const page = fs.readFileSync(path.join(__dirname, 'index.html'));
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
   if (req.url === '/api/turn') {
-    try {
-      const r = await fetch(`https://metered.live{process.env.METERED_API_KEY}`);
-      const text = await r.text();
+    const key = (process.env.METERED_API_KEY || '').trim();
+    https.get(`https://metered.live{encodeURIComponent(key)}`, r => {
+      let data = '';
+      r.on('data', chunk => data += chunk);
+      r.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(data);
+      });
+    }).on('error', err => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(text);
-    } catch (err) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ error: err.message, hasKey: !!process.env.METERED_API_KEY }));
-    }
+      res.end(JSON.stringify([{ urls: 'stun:://google.com' }]));
+    });
+    return;
   }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(page);
@@ -28,7 +32,7 @@ const reports = new Map(); // ip -> report count
 const bans = new Map();    // ip -> ban expiry (ms)
 const BAN_AFTER = 3, BAN_MS = 24 * 3600 * 1000;
 
-const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').trim();
 const send = (ws, o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 
 function unpair(ws, notify = true) {
