@@ -15,16 +15,18 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(data);
       });
-    }).on('error', err => {
-          if (req.url.startsWith('/logo')) {
-    res.writeHead(200, { 'Content-Type': 'image/jpeg' });
-    return res.end(fs.readFileSync(path.join(__dirname, 'logo.png.JPG')));
-  }
+    }).on('error', () => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify([{ urls: 'stun:://google.com' }]));
     });
     return;
   }
+
+  if (req.url.startsWith('/logo')) {
+    res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'logo.png.JPG')));
+  }
+
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(page);
 });
@@ -36,7 +38,7 @@ const reports = new Map(); // ip -> report count
 const bans = new Map();    // ip -> ban expiry (ms)
 const BAN_AFTER = 3, BAN_MS = 24 * 3600 * 1000;
 
-const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').trim();
+const ipOf = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 const send = (ws, o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
 
 function unpair(ws, notify = true) {
