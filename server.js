@@ -16,6 +16,10 @@ const server = http.createServer((req, res) => {
         res.end(data);
       });
     }).on('error', err => {
+        if (req.url === '/logo.png') {
+    res.writeHead(200, { 'Content-Type': 'image/png' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'logo.png')));
+  }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify([{ urls: 'stun:://google.com' }]));
     });
