@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spark – meet someone new</title>
+<style>
+:root{--bg:#10192b;--panel:#192741;--ink:#f4f1ea;--mute:#9aa8c4;--spark:#ffc83d;--bad:#ff6b5e;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;border:0;border-radius:999px;padding:.7em 1.3em;cursor:pointer;background:var(--panel);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--spark);outline-offset:2px}
+.go{background:var(--spark);color:#10192b;font-weight:700}.bad{color:var(--bad)}
+#gate{margin:auto;max-width:26rem;padding:1.5rem}
+#gate h1{font-size:2.6rem;margin:0 0 .3em}#gate li{margin:.4em 0;color:var(--mute)}
+label{display:flex;gap:.6em;margin:1.2em 0;align-items:flex-start}
+#app{display:none;flex:1;min-height:0;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#stage{flex:1;min-height:0;position:relative;background:#000}
+#them{width:100%;height:100%;object-fit:cover}
+#me{position:absolute;right:.7rem;top:.7rem;width:28%;max-width:11rem;border-radius:.8rem;border:2px solid var(--spark);transform:scaleX(-1);background:#000}
+#status{position:absolute;inset:auto 0 45% 0;text-align:center;text-shadow:0 1px 6px #000;padding:0 1rem}
+#chat{background:var(--panel);padding:.6rem .8rem;display:flex;flex-direction:column;gap:.5rem;max-height:34%}
+#log{overflow:auto;min-height:3rem;font-size:.95rem}#log p{margin:.15em 0}.you{color:var(--spark)}
+#row{display:flex;gap:.5rem}#msg{flex:1;min-width:0;border-radius:999px;border:1px solid #2c3f63;background:var(--bg);color:var(--ink);padding:.6em 1em;font:inherit}
+#bar{display:flex;gap:.5rem;justify-content:center;padding:.6rem .8rem calc(.6rem + env(safe-area-inset-bottom));background:var(--panel)}
+</style></head><body>
+<section id="gate">
+  <h1>Spark</h1>
+  <p>Random video chat. You get matched with one person at a time.</p>
+  <ul><li>Adults only. You must be 18 or older.</li><li>No nudity, harassment or recording people.</li><li>Use Report if someone breaks the rules.</li></ul>
+  <label><input type="checkbox" id="ok"> I'm 18 or older and I agree to these rules.</label>
+  <button class="go" id="start" disabled>Start chatting</button>
+</section>
+<section id="app">
+  <div id="stage"><video id="them" autoplay playsinline></video><video id="me" autoplay playsinline muted></video><div id="status"></div></div>
+  <div id="chat"><div id="log" aria-live="polite"></div>
+    <div id="row"><input id="msg" placeholder="Type a message" maxlength="500" autocomplete="off"><button id="sendBtn">Send</button></div></div>
+  <div id="bar"><button class="go" id="next">Next</button><button id="stop">Stop</button><button class="bad" id="report">Report</button></div>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const cfg={iceServers:[{urls:'stun:stun.l.google.com:19302'}]}; // add a TURN server for production
+let ws,pc,stream,chain=Promise.resolve();
+const say=t=>$('status').textContent=t;
+const line=(t,me)=>{const p=document.createElement('p');p.className=me?'you':'';p.textContent=(me?'You: ':'Them: ')+t;$('log').append(p);$('log').scrollTop=1e9};
+const tx=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+$('ok').onchange=e=>$('start').disabled=!e.target.checked;
+$('start').onclick=async()=>{
+  try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true})}
+  catch{alert('Camera and microphone access is needed. Allow it in your browser settings and try again.');return}
+  $('gate').style.display='none';$('app').style.display='flex';$('me').srcObject=stream;connect();
+};
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=find;
+  ws.onmessage=e=>{chain=chain.then(()=>handle(JSON.parse(e.data))).catch(console.error)};
+  ws.onclose=()=>say('Disconnected. Refresh to reconnect.');
+}
+function find(){closePc();$('log').textContent='';$('them').srcObject=null;say('Looking for someone…');tx({t:'find'})}
+function closePc(){if(pc){pc.close();pc=null}}
+async function handle(m){
+  if(m.t==='matched'){
+    closePc();pc=new RTCPeerConnection(cfg);
+    stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+    pc.ontrack=e=>{$('them').srcObject=e.streams[0];say('')};
+    pc.onicecandidate=e=>e.candidate&&tx({t:'ice',d:e.candidate});
+    say('Connecting…');
+    if(m.initiator){const o=await pc.createOffer();await pc.setLocalDescription(o);tx({t:'offer',d:o})}
+  }else if(m.t==='offer'&&pc){
+    await pc.setRemoteDescription(m.d);const a=await pc.createAnswer();await pc.setLocalDescription(a);tx({t:'answer',d:a});
+  }else if(m.t==='answer'&&pc){await pc.setRemoteDescription(m.d)}
+  else if(m.t==='ice'&&pc){try{await pc.addIceCandidate(m.d)}catch{}}
+  else if(m.t==='chat'){line(m.text,false)}
+  else if(m.t==='left'){closePc();$('them').srcObject=null;say('They left. Press Next to meet someone else.')}
+  else if(m.t==='banned'){closePc();say('This connection was blocked after reports.')}
+}
+$('next').onclick=find;
+$('stop').onclick=()=>{tx({t:'stop'});closePc();$('them').srcObject=null;say('Stopped. Press Next to start again.')};
+$('report').onclick=()=>{if(confirm('Report this person and move on?')){tx({t:'report'});closePc();$('them').srcObject=null;say('Reported. Press Next to continue.')}};
+function sendMsg(){const v=$('msg').value.trim();if(!v)return;tx({t:'chat',text:v});line(v,true);$('msg').value=''}
+$('sendBtn').onclick=sendMsg;$('msg').onkeydown=e=>e.key==='Enter'&&sendMsg();
+</script></body></html>
