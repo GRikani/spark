@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => {
         res.end(data);
       });
     }).on('error', err => {
-        if (req.url === '/logo.png') {
+          if (req.url.startsWith('/logo')) {
     res.writeHead(200, { 'Content-Type': 'image/jpeg' });
     return res.end(fs.readFileSync(path.join(__dirname, 'logo.png.JPG')));
   }
