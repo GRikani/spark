@@ -9,12 +9,12 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/turn') {
     try {
       const r = await fetch(`https://metered.live{process.env.METERED_API_KEY}`);
-      const iceServers = await r.json();
+      const text = await r.text();
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify(iceServers));
-    } catch {
+      return res.end(text);
+    } catch (err) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify([{ urls: 'stun:://google.com' }]));
+      return res.end(JSON.stringify({ error: err.message, hasKey: !!process.env.METERED_API_KEY }));
     }
   }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
